@@ -41,10 +41,14 @@ downloads_dir = Path("../data/downloads")
 downloads_dir.mkdir(parents=True, exist_ok=True)
 
 # ── Step B: batch download + parse ───────────────────────────────────────────
+print(f"GlyGen rows: {len(kate)} after saccharide filter")
+print(f"Jobs: {len(jobs)}  | unique PDBs: {jobs['pdb_id'].nunique()}")
+print(jobs.head(10).to_string())
+
 all_frames, failed = [], []
 
 for _, row in jobs.iterrows():
-    pdb_id   = row["pdb_id"].upper()
+    pdb_id   = str(row["pdb_id"]).strip().upper()
     pdb_path = downloads_dir / f"{pdb_id}.pdb"
 
     if not pdb_path.exists():
@@ -52,19 +56,31 @@ for _, row in jobs.iterrows():
             urllib.request.urlretrieve(
                 f"https://files.rcsb.org/download/{pdb_id}.pdb", pdb_path)
         except Exception as e:
-            failed.append((pdb_id, str(e))); continue
+            print(f"[{pdb_id}] download failed: {e}")
+            failed.append((pdb_id, f"download: {e}")); continue
 
     try:
         df_c = parse_contacts(str(pdb_path), outer_cutoff=8.0)
-        if not df_c.empty:
+        if df_c.empty:
+            failed.append((pdb_id, "no glycan contacts"))
+        else:
             df_c["uniprot_ac"] = row["uniprot_id"]
             all_frames.append(df_c)
     except Exception as e:
-        failed.append((pdb_id, str(e)))
+        print(f"[{pdb_id}] parse failed: {e}")
+        failed.append((pdb_id, f"parse: {e}"))
+
+out_dir = Path("../data/generated/step4")
+out_dir.mkdir(parents=True, exist_ok=True)
+pd.DataFrame(failed, columns=["pdb_id", "error"]).to_csv(out_dir / "step4_failed.csv", index=False)
+
+if not all_frames:
+    raise SystemExit(f"No contacts from any structure ({len(failed)} failures) "
+                     f"— see {out_dir / 'step4_failed.csv'}")
 
 master = pd.concat(all_frames, ignore_index=True)
-master.to_csv("../data/generated/step4/step4_all_contacts.csv", index=False)
-pd.DataFrame(failed, columns=["pdb_id","error"]).to_csv("step4_failed.csv", index=False)
+master.to_csv(out_dir / "step4_all_contacts.csv", index=False)
+print(f"Master: {len(master)} rows from {len(all_frames)} structures")
 
 # ── Step C: variant overlay (calls step3 functions directly) ──────────────────
 glygen_germline = load_glygen_germline("../data/downloads/human_protein_mutation_germline_all.csv")
