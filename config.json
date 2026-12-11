@@ -1,0 +1,12 @@
+{
+  "paths": {
+    "raw_data": "data/raw"
+  },
+  "sources": {
+    "glygen_germline_mutations": {
+      "url": "https://data.glygen.org/ln2data/releases/data/current/reviewed/human_protein_mutation_germline_all.csv",
+      "filename": "human_protein_mutation_germline_all.csv",
+      "output_dir": "data/raw"
+    }
+  }
+}
