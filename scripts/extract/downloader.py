@@ -40,14 +40,14 @@ def download(
     remote_size: int | None,
 ) -> None:
     """
-    Download *url* to *output_path*, resuming from a partial file when possible.
+    Download url to output_path, resuming from a partial file when possible.
 
-    Skip / resume behaviour
+    Skip / resume behavior
     -----------------------
     - local size == remote size  → already up to date, skip
     - local size < remote size   → resume from byte offset via ``Range`` header
     - local size > remote size   → delete local copy and re-download
-    - remote_size is ``None``    → download without size checks
+    - remote_size is None    → download without size checks
     """
     resume_at = 0
 
@@ -126,9 +126,9 @@ def download(
 
 def run(config_path: Path, source_key: str) -> None:
     """
-    Download *source_key* as defined in *config_path*.
+    Download source_key as defined in config_path.
 
-    Raises ``SystemExit`` on unrecoverable errors (missing config, bad source,
+    Raises SystemExit on unrecoverable errors (missing config, bad source,
     network failure).
     """
     if not config_path.is_file():
