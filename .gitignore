@@ -8,4 +8,5 @@ venv/
 .ipynb_checkpoints
 .log
 .pdb
+__init__.py
 __pycache__
