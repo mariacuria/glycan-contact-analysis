@@ -124,20 +124,13 @@ def download(
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 
-def run(config_path: Path, source_key: str) -> None:
+def run(config: dict, source_key: str, base_dir: Path) -> None:
     """
-    Download source_key as defined in config_path.
-
-    Raises SystemExit on unrecoverable errors (missing config, bad source,
-    network failure).
+    Download source_key as defined in config.
     """
-    if not config_path.is_file():
-        logger.error("Config file not found: %s", config_path)
-        sys.exit(1)
-
     logger.info("Source  : %s", source_key)
 
-    url, filename, output_dir = read_source_config(config_path.resolve(), source_key)
+    url, filename, output_dir = read_source_config(config, source_key, base_dir)
     output_path = output_dir / filename
 
     session = build_session()
