@@ -65,6 +65,53 @@ CONFIG_DIR="$(cd "$(dirname "$CONFIG_FILE")" && pwd)"
 OUTPUT_DIR="${CONFIG_DIR}/${OUTPUT_DIR}"
 OUTPUT_PATH="${OUTPUT_DIR}/${FILENAME}"
 
+# ── Size check ──────────────────────────────────────────────────────────────────
+
+format_bytes() {
+  local bytes=$1
+  local unit value
+  if   (( bytes >= 1073741824 )); then unit="GB"; value=$(( bytes * 10 / 1073741824 ))
+  elif (( bytes >= 1048576    )); then unit="MB"; value=$(( bytes * 10 / 1048576    ))
+  elif (( bytes >= 1024       )); then unit="KB"; value=$(( bytes * 10 / 1024       ))
+  else printf "%d B" "$bytes"; return
+  fi
+  printf "%d.%d %s" $(( value / 10 )) $(( value % 10 )) "$unit"
+}
+
+get_remote_size() {
+  curl \
+    --silent \
+    --fail \
+    --location \
+    --head \
+    --write-out '%header{content-length}' \
+    --output /dev/null \
+    "$1"
+}
+
+REMOTE_SIZE=$(get_remote_size "$SOURCE_URL")
+RESUME_AT=""
+
+if [[ -n "$REMOTE_SIZE" && "$REMOTE_SIZE" =~ ^[0-9]+$ ]]; then
+  log "Remote size: $(format_bytes "$REMOTE_SIZE")"
+
+  if [[ -f "$OUTPUT_PATH" ]]; then
+    LOCAL_SIZE=$(stat -c%s "$OUTPUT_PATH" 2>/dev/null || stat -f%z "$OUTPUT_PATH")
+    if [[ "$LOCAL_SIZE" == "$REMOTE_SIZE" ]]; then
+      log "File already up to date, skipping."
+      exit 0
+    elif (( LOCAL_SIZE < REMOTE_SIZE )); then
+      log "Partial file found ($(format_bytes "$LOCAL_SIZE") of $(format_bytes "$REMOTE_SIZE")), resuming."
+      RESUME_AT="-"          # tells curl to resume from current file size
+    else
+      log "Local file is larger than remote — re-downloading from scratch."
+      rm -f "$OUTPUT_PATH"
+    fi
+  fi
+else
+  log "Warning: server did not return Content-Length, proceeding without size check."
+fi
+
 # ── Download ────────────────────────────────────────────────────────────────────
 
 mkdir -p "$OUTPUT_DIR"
@@ -78,6 +125,11 @@ curl \
   --show-error \
   --location \
   --progress-bar \
+  --retry 5 \
+  --retry-delay 10 \
+  --retry-max-time 3600 \
+  --connect-timeout 30 \
+  ${RESUME_AT:+--continue-at "$RESUME_AT"} \
   --output "$OUTPUT_PATH" \
   "$SOURCE_URL"
 
