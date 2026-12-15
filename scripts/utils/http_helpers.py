@@ -48,6 +48,20 @@ def build_session() -> requests.Session:
     return session
 
 
+def get_json(session: requests.Session, url: str, params: dict | None = None) -> dict | None:
+    """
+    GET url and return parsed JSON, or None on any HTTP / network error.
+    Caller decides what an empty result means.
+    """
+    try:
+        r = session.get(url, params=params, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
+        r.raise_for_status()
+        return r.json()
+    except requests.RequestException:
+        logger.exception("GET failed: %s", url)
+        return None
+
+
 def get_remote_size(session: requests.Session, url: str) -> int | None:
     """
     Issue a HEAD request and return the ``Content-Length`` in bytes.
